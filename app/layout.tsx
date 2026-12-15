@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE } from "./site";
 import "./globals.css";
 
 // 字体按线上产物逐字复刻：线上 vinext 1.3.0 在此处未走构建期自托管分支，
@@ -22,25 +23,23 @@ const FONT_CSS = [
   "",
 ].join("\n");
 
+const PAGE_TITLE = `${SITE.name}，生日快乐｜3D 粒子蛋糕`;
+const PAGE_DESCRIPTION = `拖动旋转粒子蛋糕，吹灭蜡烛，为${SITE.name}点亮生日烟花。`;
+const OG_DESCRIPTION = `吹灭蛋糕蜡烛，点亮属于${SITE.name}的生日烟花。`;
+const OG_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${SITE.name}的粒子生日蛋糕` };
+
 export const metadata: Metadata = {
-  title: "令旺，生日快乐｜3D 粒子蛋糕",
-  description: "拖动旋转粒子蛋糕，吹灭蜡烛，为令旺点亮生日烟花。",
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
   openGraph: {
-    title: "令旺，生日快乐｜3D 粒子蛋糕",
-    description: "吹灭蛋糕蜡烛，点亮属于令旺的生日烟花。",
-    images: [
-      {
-        url: "/og.png",
-        width: 1536,
-        height: 905,
-        alt: "令旺的粒子生日蛋糕",
-      },
-    ],
+    title: PAGE_TITLE,
+    description: OG_DESCRIPTION,
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "令旺，生日快乐｜3D 粒子蛋糕",
-    description: "吹灭蛋糕蜡烛，点亮属于令旺的生日烟花。",
+    title: PAGE_TITLE,
+    description: OG_DESCRIPTION,
     images: ["/og.png"],
   },
   icons: {

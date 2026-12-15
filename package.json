@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vinext dev",
-    "build": "vinext build",
+    "build": "vinext build && node scripts/sync-public.mjs",
     "start": "vinext start"
   },
   "dependencies": {

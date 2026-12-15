@@ -2,160 +2,81 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const FIREWORK_HUES = [28, 45, 52, 188, 204, 276, 326, 350];
-const CANDLES = [
-  [-46, -17],
-  [0, -25],
-  [46, -17],
-  [-25, 22],
-  [25, 22],
-];
+import { Fireworks } from "./cake/fireworks";
+import { createFireworksRenderer } from "./cake/fireworks-renderer";
+import { buildCake, buildDecor, buildDynamic } from "./cake/particles";
+import { createCakeRenderer } from "./cake/renderer";
+import { SITE, withName } from "./site";
+
+/**
+ * 音乐高潮起点（秒）。1:22 = 82s。
+ *
+ * 能量分析参考：82s 处是 79s 高峰后的短暂回落，83s 起重新走高（87~92）；
+ * 82s 起的 40 秒窗口平均能量 77。另一处更响的段落是 139s 起（平均 82，147s 达到峰值 97），
+ * 想换的话把这里改成 139 即可。
+ */
+const MUSIC_HIGHLIGHT = 82;
+const MUSIC_VOLUME_IDLE = 0.42;
+const MUSIC_VOLUME_HIGHLIGHT = 0.85;
+
+/**
+ * 烟花密度的视口基准：390×844，手机竖屏的逻辑分辨率。
+ *
+ * 礼花是按 CSS 像素模拟的：一朵牡丹炸开直径约 330px，在手机上几乎占满屏宽，
+ * 到 1440px 桌面只剩 23%，单位面积密度掉到约 1/4，看上去就「稀」。
+ * 所以按视口面积开方算一个密度系数，发数与单发规模随之放大。
+ * 手机端 density = 1，观感与原来完全一致。
+ */
+const REFERENCE_VIEWPORT_AREA = 390 * 844;
+
+function viewportDensity(): number {
+  if (typeof window === "undefined") return 1;
+  const area = window.innerWidth * window.innerHeight;
+  // 上限 2.6：1440×900 需 1.98、1920×1080 需 2.51，上限压在 1.8 会把这个差额吃掉
+  return Math.max(1, Math.min(2.6, Math.sqrt(area / REFERENCE_VIEWPORT_AREA)));
+}
+
+// 点云只构建一次：渲染器与页脚共用，模块级求值在服务端也只跑一遍
+const CLOUD = buildCake(SITE.particleSeed);
+const DECOR = buildDecor(SITE.particleSeed);
+const DYNAMIC = buildDynamic();
+const PARTICLE_COUNT_LABEL = CLOUD.count.toLocaleString("en-US");
 
 type MicState = "idle" | "requesting" | "calibrating" | "listening" | "denied" | "unsupported";
 
-type Particle = {
-  x: number;
-  y: number;
-  z: number;
-  hue: number;
-  light: number;
-  alpha: number;
-  size: number;
-  phase: number;
-};
+// 标题按字母上色：柔和的糖果色，不用渐变和发光——渐变文字是「AI 生成感」最典型的特征
+const TITLE_COLORS = ["#ff9d8a", "#ffb86b", "#ffd76a", "#8fe0a4", "#6fc4f2", "#b59bf0", "#ff9ecb"];
 
-function mulberry32(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state += 1831565813;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function Colored({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, i) => (
+        <span key={`${ch}-${i}`} style={{ color: TITLE_COLORS[i % TITLE_COLORS.length] }}>
+          {ch}
+        </span>
+      ))}
+    </>
+  );
 }
-
-function buildParticles() {
-  const random = mulberry32(20260824);
-  const points: Particle[] = [];
-
-  const push = (
-    x: number,
-    y: number,
-    z: number,
-    hue = 196,
-    light = 72,
-    alpha = 0.82,
-    size = 1.4,
-  ) => {
-    points.push({ x, y, z, hue, light, alpha, size, phase: random() * Math.PI * 2 });
-  };
-
-  const tier = (radius: number, top: number, bottom: number, count: number, hue: number) => {
-    for (let i = 0; i < count; i += 1) {
-      const angle = random() * Math.PI * 2;
-      const y = top + random() * (bottom - top);
-      const wobble = 1 + (random() - 0.5) * 0.025;
-      push(
-        Math.cos(angle) * radius * wobble,
-        y,
-        Math.sin(angle) * radius * wobble,
-        hue + (random() - 0.5) * 16,
-        62 + random() * 25,
-        0.5 + random() * 0.48,
-        0.8 + random() * 1.35,
-      );
-    }
-
-    for (let i = 0; i < count * 0.7; i += 1) {
-      const angle = random() * Math.PI * 2;
-      const r = Math.sqrt(random()) * radius;
-      push(
-        Math.cos(angle) * r,
-        bottom + (random() - 0.5) * 1.5,
-        Math.sin(angle) * r,
-        hue + (random() - 0.5) * 12,
-        70 + random() * 24,
-        0.58 + random() * 0.4,
-        0.9 + random() * 1.45,
-      );
-    }
-
-    for (let i = 0; i < 220; i += 1) {
-      const angle = (i / 220) * Math.PI * 2;
-      push(Math.cos(angle) * radius, bottom, Math.sin(angle) * radius, 191, 91, 0.96, 1.65);
-      if (i % 4 === 0) {
-        push(Math.cos(angle) * radius, top, Math.sin(angle) * radius, 205, 78, 0.75, 1.2);
-      }
-    }
-
-    for (let i = 0; i < 14; i += 1) {
-      const angle = (i / 14) * Math.PI * 2 + random() * 0.14;
-      const height = 7 + random() * 14;
-      for (let y = 0; y < height; y += 2.3) {
-        push(Math.cos(angle) * (radius + 1), bottom - y, Math.sin(angle) * (radius + 1), 188, 94, 0.92, 1.45);
-      }
-    }
-  };
-
-  tier(146, -128, -55, 760, 199);
-  tier(108, -55, 5, 600, 194);
-  tier(76, 5, 56, 470, 202);
-
-  for (let i = 0; i < 380; i += 1) {
-    const angle = random() * Math.PI * 2;
-    const r = 154 + random() * 22;
-    push(Math.cos(angle) * r, -133 + (random() - 0.5) * 2, Math.sin(angle) * r, 192, 78 + random() * 18, 0.7, 1.25);
-  }
-
-  CANDLES.forEach(([x, z], index) => {
-    for (let i = 0; i < 115; i += 1) {
-      const angle = random() * Math.PI * 2;
-      const radius = 4.2 + random() * 1.2;
-      const y = 58 + random() * 49;
-      const lit = Math.sin(y * 0.34 + index) > 0;
-      push(
-        x + Math.cos(angle) * radius,
-        y,
-        z + Math.sin(angle) * radius,
-        lit ? 191 : 34,
-        lit ? 88 : 67,
-        0.92,
-        1.25,
-      );
-    }
-  });
-
-  return points;
-}
-
-type Spark = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  targetY?: number;
-  hue: number;
-  alpha: number;
-  decay: number;
-  size: number;
-  rocket: boolean;
-  trail: [number, number][];
-};
 
 export default function Home() {
   const cakeRef = useRef<HTMLCanvasElement>(null);
-  const fireworksRef = useRef<HTMLCanvasElement>(null);
-  const rotation = useRef({ x: -0.12, y: -0.35 });
+  const fireworksCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fireworksRef = useRef<Fireworks | null>(null);
+  // 初始视角略微俯视：平视时顶面被压成一条窄带，看不出蛋糕的体积
+  const rotation = useRef({ x: -0.3, y: -0.35 });
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const candlesLit = useRef(true);
   const celebrated = useRef(false);
   const blowAt = useRef(0);
-  const burst = useRef<() => void>(() => undefined);
   const extinguish = useRef<() => void>(() => undefined);
+  const musicRef = useRef<{ audio: HTMLAudioElement; ctx: AudioContext; analyser: AnalyserNode } | null>(null);
+  const beatRef = useRef({ avg: 0.3, last: 0, bins: new Uint8Array(512) });
   const micStream = useRef<MediaStream | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
   const micFrame = useRef(0);
+  // 视口烟花密度：1 = 手机基准，桌面按面积放大。resize 时更新，draw 与齐射实时读取
+  const densityRef = useRef(1);
 
   const [celebrating, setCelebrating] = useState(false);
   const [micState, setMicState] = useState<MicState>("idle");
@@ -171,26 +92,45 @@ export default function Home() {
     audioContext.current = null;
   }, []);
 
-  const playChime = useCallback(() => {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const notes = [392, 523.25, 659.25, 783.99, 659.25, 880];
-    const start = ctx.currentTime + 0.03;
-    notes.forEach((freq, index) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = index % 2 ? "sine" : "triangle";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, start + index * 0.13);
-      gain.gain.exponentialRampToValueAtTime(0.09, start + index * 0.13 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + index * 0.13 + 0.42);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start + index * 0.13);
-      osc.stop(start + index * 0.13 + 0.45);
+  // 音乐常驻：页面打开就尝试播放。浏览器自动播放策略会拦截，
+  // 被拦截时等第一次任意交互（点击 / 按键 / 触摸）再启动。
+  useEffect(() => {
+    // 分享链接必须带 sharecode 才能访问，否则 /api/music 返回 403「链接不完整」；
+    // 所以音频 URL 要继承页面的查询参数。本地没有这个限制，测不出来。
+    const audio = new Audio(`/api/music${window.location.search}`);
+    audio.volume = MUSIC_VOLUME_IDLE;
+    audio.loop = true;
+    audio.preload = "auto";
+    const ctx = new AudioContext();
+    const source = ctx.createMediaElementSource(audio);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.55;
+    source.connect(analyser);
+    analyser.connect(ctx.destination);
+    musicRef.current = { audio, ctx, analyser };
+
+    const start = () => {
+      void ctx.resume();
+      return audio.play();
+    };
+    start().catch(() => {
+      const unlock = () => {
+        void start();
+        window.removeEventListener("pointerdown", unlock);
+        window.removeEventListener("keydown", unlock);
+        window.removeEventListener("touchstart", unlock);
+      };
+      window.addEventListener("pointerdown", unlock);
+      window.addEventListener("keydown", unlock);
+      window.addEventListener("touchstart", unlock);
     });
-    window.setTimeout(() => void ctx.close(), 1800);
+
+    return () => {
+      audio.pause();
+      void ctx.close();
+      musicRef.current = null;
+    };
   }, []);
 
   const blowOut = useCallback(() => {
@@ -202,14 +142,31 @@ export default function Home() {
     setMicState("idle");
     setLevel(0);
     releaseMic();
-    playChime();
-    burst.current();
-  }, [playChime, releaseMic]);
+    // 吹灭即高潮：音乐跳到能量峰值段并加大音量，烟花交给跟拍
+    const music = musicRef.current;
+    if (music) {
+      music.audio.currentTime = MUSIC_HIGHLIGHT;
+      music.audio.volume = MUSIC_VOLUME_HIGHLIGHT;
+      void music.ctx.resume();
+      void music.audio.play();
+    }
+    // 开场齐射：吹灭这一下就是高潮的视觉起点。
+    // 发数按视口密度放大——宽屏上 7 发铺不满，桌面约 11~12 发
+    const volleyCount = Math.round(7 * Math.max(1, densityRef.current * 0.85));
+    fireworksRef.current?.launchVolley(volleyCount, 1.25);
+  }, [releaseMic]);
 
   extinguish.current = blowOut;
 
   const relight = useCallback(() => {
     releaseMic();
+    // 音乐回到开头、音量降回背景档；取消还没发射的礼花，已在空中的自然落完
+    const music = musicRef.current;
+    if (music) {
+      music.audio.currentTime = 0;
+      music.audio.volume = MUSIC_VOLUME_IDLE;
+    }
+    fireworksRef.current?.cancel();
     celebrated.current = false;
     candlesLit.current = true;
     blowAt.current = 0;
@@ -295,125 +252,84 @@ export default function Home() {
 
   useEffect(() => () => releaseMic(), [releaseMic]);
 
+  // ---- 蛋糕：WebGL 点精灵渲染，拖拽与自转逻辑不变 ----
   useEffect(() => {
     const canvas = cakeRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
 
-    const points = buildParticles();
-    let width = 680;
-    let height = 470;
-    let dpr = 1;
+    const renderer = createCakeRenderer(canvas, CLOUD, DECOR, DYNAMIC);
+    densityRef.current = viewportDensity();
+    const fireworks = new Fireworks();
+    fireworks.resize(window.innerWidth, window.innerHeight);
+    fireworksRef.current = fireworks;
+    // 烟花铺满整个视口，必须用独立的全屏画布：蛋糕画布只占页面中间一格
+    const fireworksCanvas = fireworksCanvasRef.current;
+    const fireworksRenderer = fireworksCanvas ? createFireworksRenderer(fireworksCanvas) : null;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let last = performance.now();
     let paused = false;
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = rect.width;
-      height = rect.height;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const project = (x: number, y: number, z: number) => {
-      const cosY = Math.cos(rotation.current.y);
-      const sinY = Math.sin(rotation.current.y);
-      const cosX = Math.cos(rotation.current.x);
-      const sinX = Math.sin(rotation.current.x);
-      const dx = x * cosY - z * sinY;
-      const dz = x * sinY + z * cosY;
-      const dy = y * cosX - dz * sinX;
-      const depth = y * sinX + dz * cosX;
-      const perspective = 520 / (520 + depth);
-      const fit = Math.min(width / 430, height / 370);
-      return {
-        x: width / 2 + dx * perspective * fit,
-        y: height * 0.58 - dy * perspective * fit,
-        z: depth,
-        scale: perspective * fit,
-      };
-    };
-
     const draw = (time: number) => {
       const delta = Math.min(32, time - last);
       last = time;
-      if (!paused && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!paused && !reducedMotion.matches) {
         rotation.current.y += delta * 0.00017;
       }
-
-      ctx.clearRect(0, 0, width, height);
-      const projected = points
-        .map((point) => ({ point, position: project(point.x, point.y, point.z) }))
-        .sort((a, b) => b.position.z - a.position.z);
-
-      ctx.globalCompositeOperation = "lighter";
-
-      projected.forEach(({ point, position }, index) => {
-        const twinkle = 0.72 + Math.sin(time * 0.0025 + point.phase) * 0.28;
-        const alpha = point.alpha * twinkle;
-        const radius = Math.max(0.55, point.size * position.scale * 0.58);
-        ctx.beginPath();
-        ctx.arc(position.x, position.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${point.hue}, 100%, ${point.light}%, ${alpha})`;
-        if (index % 29 === 0) {
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = `hsla(${point.hue}, 100%, 74%, .8)`;
+      const smoke = blowAt.current ? Math.max(0, 1 - (time - blowAt.current) / 5200) : 0;
+      // 传真实时间步长，物理与帧率解耦
+      // 跟拍：取低频能量（鼓点），在上升沿触发单发礼花
+      const music = musicRef.current;
+      if (celebrated.current && music && !music.audio.paused && !music.audio.ended) {
+        const beat = beatRef.current;
+        music.analyser.getByteFrequencyData(beat.bins);
+        // 取 43Hz ~ 1.7kHz：只看低频鼓点的话，人声和旋律段落能量平稳、永远不触发，
+        // 烟花会在间奏处整段消失。
+        let energy = 0;
+        for (let i = 1; i < 40; i += 1) energy += beat.bins[i];
+        energy /= 39 * 255;
+        // 用「当前能量 / 近期滑动平均」判定节拍：绝对上升沿在能量平稳时几乎不触发，
+        // 比值法能自适应不同配器和响度。
+        beat.avg = beat.avg * 0.9 + energy * 0.1;
+        const ratio = energy / Math.max(0.05, beat.avg);
+        // 吹灭后头 3 秒是齐射余波，最密最大；之后一直保持这个密度，
+        // 不再随时间降档——音乐是循环播放的，烟花也应该一直跟下去。
+        const since = time - blowAt.current;
+        // 视口密度：宽屏按比例缩短冷却，同屏发数才跟得上屏幕面积
+        const density = densityRef.current;
+        // 冷却下限 165ms：再密就会叠成一团糊光，背景光雨也会压住蛋糕
+        const cooldown = Math.max(165, (since < 3000 ? 230 : 340) / density);
+        const scale = (since < 3000 ? 1.2 : 1.0) * (1 + (density - 1) * 0.14);
+        if (ratio > 1.1 && energy > 0.16 && time - beat.last > cooldown) {
+          beat.last = time;
+          fireworks.launchOne(Math.min(1, energy), scale);
+        } else if (time - beat.last > 1500 / density) {
+          // 保底：能量平稳的段落按密度缩短补发间隔，保证烟花不中断
+          beat.last = time;
+          fireworks.launchOne(0.45, 0.8 * (1 + (density - 1) * 0.12));
         }
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      }
+
+      fireworks.update(delta / 1000, time / 1000);
+      renderer.render(time / 1000, {
+        rotX: rotation.current.x,
+        rotY: rotation.current.y,
+        lit: candlesLit.current,
+        smoke,
       });
-
-      CANDLES.forEach(([x, z], index) => {
-        const base = project(x, 110, z);
-        if (candlesLit.current) {
-          const flicker = Math.sin(time * 0.011 + index * 1.7);
-          const glow = ctx.createRadialGradient(base.x, base.y - 8, 0, base.x, base.y - 8, 31 * base.scale);
-          glow.addColorStop(0, "rgba(255, 244, 151, .42)");
-          glow.addColorStop(0.35, "rgba(255, 155, 40, .18)");
-          glow.addColorStop(1, "rgba(255, 104, 22, 0)");
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(base.x, base.y - 8, 31 * base.scale, 0, Math.PI * 2);
-          ctx.fill();
-
-          for (let i = 0; i < 23; i += 1) {
-            const t = i / 22;
-            const spread = (1 - t) * 6.5 * base.scale;
-            const sway = Math.sin(time * 0.014 + i * 2.4 + index) * spread * 0.5;
-            const fx = base.x + sway + Math.sin(i * 8.3) * spread;
-            const fy = base.y - 5 - t * (25 + flicker * 3) * base.scale;
-            ctx.beginPath();
-            ctx.arc(fx, fy, Math.max(0.8, (2.3 - t) * base.scale), 0, Math.PI * 2);
-            ctx.fillStyle = `hsla(${42 - t * 22}, 100%, ${62 + t * 30}%, ${0.68 + t * 0.3})`;
-            ctx.fill();
-          }
-        } else if (blowAt.current) {
-          const t = (time - blowAt.current) / 5200;
-          if (t < 1) {
-            ctx.globalCompositeOperation = "source-over";
-            ctx.beginPath();
-            ctx.moveTo(base.x, base.y - 5);
-            ctx.bezierCurveTo(
-              base.x + Math.sin(time * 0.002 + index) * 9,
-              base.y - 28,
-              base.x - 12,
-              base.y - 46,
-              base.x + Math.sin(time * 0.0015 + index) * 16,
-              base.y - 70,
-            );
-            ctx.strokeStyle = `rgba(178, 202, 211, ${0.34 * (1 - t)})`;
-            ctx.lineWidth = Math.max(1, 2.2 * base.scale);
-            ctx.stroke();
-            ctx.globalCompositeOperation = "lighter";
-          }
-        }
-      });
-
+      fireworksRenderer?.render(fireworks);
       frame = window.requestAnimationFrame(draw);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (frame === 0) {
+        last = performance.now();
+        frame = window.requestAnimationFrame(draw);
+      }
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -440,165 +356,35 @@ export default function Home() {
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     };
 
-    window.addEventListener("resize", resize);
+    const onResize = () => {
+      renderer.resize();
+      densityRef.current = viewportDensity();
+      fireworks.resize(window.innerWidth, window.innerHeight);
+      fireworksRenderer?.resize();
+    };
+
+    window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
 
-    resize();
+    renderer.resize();
     frame = window.requestAnimationFrame(draw);
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
-    };
-  }, []);
-
-  useEffect(() => {
-    const canvas = fireworksRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const sparks: Spark[] = [];
-    const timers: number[] = [];
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let frame = 0;
-
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const launch = (targetX: number, targetY: number, hue: number) => {
-      const startX = width * (0.18 + Math.random() * 0.64);
-      const flight = 52 + Math.random() * 18;
-      sparks.push({
-        x: startX,
-        y: height + 15,
-        vx: (targetX - startX) / flight,
-        vy: (targetY - height) / flight,
-        targetY,
-        hue,
-        alpha: 1,
-        decay: 0,
-        size: 2.2,
-        rocket: true,
-        trail: [],
-      });
-    };
-
-    const explode = (x: number, y: number, hue: number) => {
-      const count = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 34 : 92;
-      for (let i = 0; i < count; i += 1) {
-        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.08;
-        const speed = 1.7 + Math.random() * 5;
-        sparks.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          hue: hue + (Math.random() - 0.5) * 20,
-          alpha: 1,
-          decay: 0.009 + Math.random() * 0.01,
-          size: 1 + Math.random() * 2,
-          rocket: false,
-          trail: [],
-        });
-      }
-    };
-
-    burst.current = () => {
-      (
-        [
-          [0.12, 0.24],
-          [0.35, 0.17],
-          [0.64, 0.19],
-          [0.87, 0.27],
-          [0.22, 0.44],
-          [0.5, 0.34],
-          [0.78, 0.43],
-          [0.08, 0.6],
-          [0.92, 0.58],
-        ] as const
-      ).forEach(([fx, fy], index) => {
-        timers.push(
-          window.setTimeout(() => {
-            launch(width * fx, height * fy, FIREWORK_HUES[index % FIREWORK_HUES.length]);
-          }, index * 210),
-        );
-      });
-    };
-
-    const strokeTrail = (spark: Spark) => {
-      if (spark.trail.length < 2) return;
-      ctx.beginPath();
-      ctx.moveTo(spark.trail[0][0], spark.trail[0][1]);
-      spark.trail.slice(1).forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.strokeStyle = `hsla(${spark.hue}, 100%, 72%, ${spark.alpha * 0.28})`;
-      ctx.lineWidth = spark.size * 0.7;
-      ctx.stroke();
-    };
-
-    const tick = () => {
-      ctx.clearRect(0, 0, width, height);
-      ctx.globalCompositeOperation = "lighter";
-
-      for (let i = sparks.length - 1; i >= 0; i -= 1) {
-        const spark = sparks[i];
-        spark.trail.push([spark.x, spark.y]);
-        if (spark.trail.length > (spark.rocket ? 10 : 6)) spark.trail.shift();
-
-        spark.x += spark.vx;
-        spark.y += spark.vy;
-        strokeTrail(spark);
-
-        ctx.beginPath();
-        ctx.arc(spark.x, spark.y, spark.size, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${spark.hue}, 100%, 72%, ${spark.alpha})`;
-        ctx.shadowBlur = spark.rocket ? 17 : 9;
-        ctx.shadowColor = `hsl(${spark.hue}, 100%, 68%)`;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        if (spark.rocket) {
-          spark.vy += 0.012;
-          if (spark.y <= (spark.targetY ?? height * 0.3)) {
-            explode(spark.x, spark.y, spark.hue);
-            sparks.splice(i, 1);
-          }
-        } else {
-          spark.vx *= 0.988;
-          spark.vy = spark.vy * 0.988 + 0.04;
-          spark.alpha -= spark.decay;
-          if (spark.alpha <= 0) sparks.splice(i, 1);
-        }
-      }
-
-      frame = window.requestAnimationFrame(tick);
-    };
-
-    window.addEventListener("resize", resize);
-    resize();
-    frame = window.requestAnimationFrame(tick);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      timers.forEach((id) => window.clearTimeout(id));
-      window.removeEventListener("resize", resize);
-      burst.current = () => undefined;
+      fireworksRef.current = null;
+      fireworks.dispose();
+      fireworksRenderer?.dispose();
+      renderer.dispose();
     };
   }, []);
 
@@ -614,26 +400,30 @@ export default function Home() {
 
   return (
     <main className={`birthday-experience ${celebrating ? "is-celebrated" : ""}`}>
-      <canvas ref={fireworksRef} className="fireworks-layer" aria-hidden="true" />
+      <canvas ref={fireworksCanvasRef} className="fireworks-layer" aria-hidden="true" />
       <div className="star-noise" aria-hidden="true" />
       <div className="blue-halo" aria-hidden="true" />
 
       <header className="site-header">
         <div className="tiny-mark">
-          <i /> 星禾AI共创社区
+          <i /> {SITE.imprint}
         </div>
-        <div className="edition">AUG · 2026</div>
+        <div className="edition">{SITE.edition}</div>
       </header>
 
       <section className="birthday-hero" aria-live="polite">
         <div className="title-lockup">
           <p className="micro-kicker">A SMALL UNIVERSE MADE FOR YOU</p>
           <h1>
-            <span>{celebrating ? "Wish Came" : "Happy"}</span>
-            <span>{celebrating ? "True!" : "Birthday!"}</span>
+            <span>
+              <Colored text={celebrating ? "Wish Came" : "Happy"} />
+            </span>
+            <span>
+              <Colored text={celebrating ? "True!" : "Birthday!"} />
+            </span>
           </h1>
           <p className="for-name">
-            FOR <strong>令旺</strong>
+            FOR <strong>{SITE.name}</strong>
           </p>
         </div>
 
@@ -654,11 +444,11 @@ export default function Home() {
         <div className="wish-panel">
           {celebrating ? (
             <div className="celebration-message">
-              <p>HAPPY BIRTHDAY, 令旺</p>
+              <p>HAPPY BIRTHDAY, {SITE.name}</p>
               <h2>
-                愿你的每一岁，
+                {SITE.wishLines[0]}
                 <br />
-                都奔走在热爱里。
+                {SITE.wishLines[1]}
               </h2>
               <button type="button" className="primary-action" onClick={relight}>
                 重新点亮蜡烛
@@ -683,7 +473,6 @@ export default function Home() {
                   onClick={startBreathDetection}
                   disabled={micState === "requesting" || micState === "calibrating" || micState === "listening"}
                 >
-                  <span className="mic-icon" aria-hidden="true" />
                   {micState === "listening" ? "正在听你吹气" : "开启吹气感应"}
                 </button>
                 <button type="button" className="text-action" onClick={blowOut}>
@@ -696,8 +485,8 @@ export default function Home() {
       </section>
 
       <footer className="site-footer">
-        <span>MADE OF 4,000+ LIGHT PARTICLES</span>
-        <span>轻轻吹气，点亮属于令旺的夜空</span>
+        <span>{PARTICLE_COUNT_LABEL} 粒微光</span>
+        <span>{withName(SITE.footerNote)}</span>
       </footer>
     </main>
   );

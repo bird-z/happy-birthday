@@ -7,6 +7,11 @@
   --gold: #ffad34;
   --paper: #edfaff;
   --muted: #c9e6f194;
+
+  /* 衬线体系：告别 mono + cursive。cursive 在多数 Linux 上回退到 DejaVu，是「AI 感」的一大来源 */
+  --font-display: Georgia, "Times New Roman", "Liberation Serif", "DejaVu Serif", serif;
+  --font-kai: KaiTi, STKaiti, "Kaiti SC", "AR PL UKai CN", "楷体", serif;
+  --font-song: "Songti SC", STSong, SimSun, "Noto Serif CJK SC", "AR PL UMing CN", "宋体", serif;
 }
 
 * {
@@ -22,7 +27,7 @@ body {
 
 body {
   color: var(--paper);
-  font-family: var(--font-geist-sans), "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-family: var(--font-song);
 }
 
 button {
@@ -40,25 +45,13 @@ button {
     linear-gradient(#010305 0%, #02070a 58%, #010203 100%);
 }
 
-.birthday-experience:before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.36;
-  pointer-events: none;
-  background-image:
-    linear-gradient(#ffffff03 1px, #0000 1px),
-    linear-gradient(90deg, #ffffff03 1px, #0000 1px);
-  background-size: 46px 46px;
-  -webkit-mask-image: radial-gradient(circle, #000, #0000 80%);
-  mask-image: radial-gradient(circle, #000, #0000 80%);
-}
+/* 背景不再铺网格线：那是「科技感」纹理，与手作贺卡的气质冲突 */
 
 .fireworks-layer {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  /* 烟花是背景层：必须低于 .birthday-hero(3)，否则多轮叠加后会盖住标题和祝福语 */
+  z-index: 1;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -125,10 +118,10 @@ button {
   justify-content: space-between;
   width: 100%;
   padding: 1.5rem clamp(1.2rem, 4vw, 4.5rem);
-  color: #bee2f08c;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.64rem;
-  letter-spacing: 0.2em;
+  color: #cfe9f5a6;
+  font-family: var(--font-song);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
 }
 
 .tiny-mark {
@@ -166,44 +159,47 @@ button {
 
 .micro-kicker {
   margin: 0 0 1.6rem;
-  color: #a2daf194;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: clamp(0.55rem, 0.8vw, 0.68rem);
+  color: #cfe9f5a8;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(0.62rem, 0.9vw, 0.78rem);
   line-height: 1.8;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.12em;
 }
 
 .title-lockup h1 {
   margin: 0;
-  color: var(--ice);
-  font-family: "Brush Script MT", "Segoe Script", STKaiti, cursive;
-  font-size: clamp(4.2rem, 7.8vw, 8.8rem);
-  font-weight: 500;
-  line-height: 0.68;
-  letter-spacing: -0.07em;
-  text-shadow: 0 0 8px #7edcff73, 0 0 36px #3ab1e13d;
-  transform: rotate(-3deg);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(3.6rem, 6.6vw, 7.4rem);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+  /* 不加任何 text-shadow：发光描边是「霓虹 AI 感」最直接的来源 */
+  transform: rotate(-2deg);
 }
 
-.title-lockup h1 span {
+/* 只让两行外层 span 换行，字母级 span 保持行内 */
+.title-lockup h1 > span {
   display: block;
 }
 
-.title-lockup h1 span:last-child {
-  margin-top: 0.32em;
-  margin-left: 0.12em;
+.title-lockup h1 > span:last-child {
+  margin-top: 0.06em;
+  margin-left: 0.2em;
 }
 
 .for-name {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 2.3rem 0 0 1rem;
-  color: var(--gold);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: clamp(0.78rem, 1.15vw, 1rem);
-  font-weight: 600;
-  letter-spacing: 0.45em;
+  align-items: baseline;
+  gap: 0.9rem;
+  margin: 2.4rem 0 0 1rem;
+  color: #ffdca8;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(0.82rem, 1.15vw, 1rem);
+  font-weight: 400;
+  letter-spacing: 0.28em;
 }
 
 .for-name:before {
@@ -214,10 +210,11 @@ button {
 }
 
 .for-name strong {
-  font-family: STKaiti, KaiTi, serif;
-  font-size: 1.35em;
+  font-family: var(--font-kai);
+  font-size: 2.2em;
   font-weight: 500;
-  letter-spacing: 0.25em;
+  letter-spacing: 0.1em;
+  color: #ff9d8a;
 }
 
 .cake-stage {
@@ -299,90 +296,82 @@ button {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
   width: max-content;
-  padding: 0.5rem 0.85rem;
-  color: #bee6f680;
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
+  color: #cfe9f58c;
+  font-family: var(--font-song);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
   pointer-events: none;
-  background: #040f147a;
-  border: 1px solid #9ae2ff1f;
-  border-radius: 99px;
   transform: translate(-50%);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 
 .rotation-hint span {
-  color: var(--cyan);
-  font-size: 1rem;
+  color: #ffd76a;
+  font-size: 0.95rem;
 }
 
 .wish-panel {
   position: relative;
   align-self: center;
-  width: min(100%, 21rem);
-  padding: 1.6rem 0 1.6rem 1.6rem;
-  border-left: 1px solid #66d7ff33;
+  width: min(100%, 22rem);
+  padding: 1.6rem 0 1.6rem 1.9rem;
   z-index: 7;
 }
 
+/* 原来是 3px 发光竖条（科技感指示器），换成一颗小星 */
 .wish-panel:before {
-  content: "";
+  content: "✦";
   position: absolute;
-  top: 0;
-  left: -2px;
-  width: 3px;
-  height: 2.4rem;
-  background: var(--cyan);
-  box-shadow: 0 0 16px #66d7ffd9;
+  top: 1.75rem;
+  left: -0.5rem;
+  color: #ffd76a;
+  font-size: 1.05rem;
+  line-height: 1;
 }
 
 .wish-line {
-  margin: 0 0 1.1rem;
-  color: #e7f7fccc;
-  font-family: STKaiti, KaiTi, serif;
-  font-size: 1.25rem;
-  letter-spacing: 0.08em;
+  margin: 0 0 1.5rem;
+  color: #fff4e0e6;
+  font-family: var(--font-kai);
+  font-size: 1.42rem;
+  letter-spacing: 0.1em;
 }
 
 .mic-status {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.55rem;
+  gap: 0.6rem;
   align-items: center;
-  min-height: 2.8rem;
-  color: var(--muted);
-  font-size: 0.71rem;
-  line-height: 1.55;
+  min-height: 2.7rem;
+  color: #cfe9f5a8;
+  font-family: var(--font-song);
+  font-size: 0.8rem;
+  line-height: 1.6;
 }
 
 .status-dot {
-  width: 5px;
-  height: 5px;
-  background: #7ac9e8;
+  width: 7px;
+  height: 7px;
+  background: #8fe0a4;
   border-radius: 50%;
-  box-shadow: 0 0 9px #5ecdf6bf;
 }
 
 .mic-status[data-state="listening"] .status-dot {
-  background: #ffb13d;
-  box-shadow: 0 0 11px #ff8b26;
+  background: #ffb86b;
   animation: status-pulse 0.7s ease-in-out infinite alternate;
 }
 
 .mic-status[data-state="denied"] .status-dot,
 .mic-status[data-state="unsupported"] .status-dot {
-  background: #d5837a;
-  box-shadow: none;
+  background: #ff9d8a;
 }
 
 .level-track {
   grid-column: 2;
   width: 100%;
-  height: 2px;
-  background: #9ddef71f;
+  height: 3px;
+  background: #ffffff1a;
   border-radius: 99px;
   overflow: hidden;
 }
@@ -391,7 +380,7 @@ button {
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--cyan), #ffd057, #ff8138);
+  background: #ffb86b;
   border-radius: inherit;
   transform-origin: 0;
   transition: transform 70ms linear;
@@ -400,78 +389,55 @@ button {
 .action-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem 1rem;
+  gap: 0.8rem 1.3rem;
   align-items: center;
-  margin-top: 1.2rem;
+  margin-top: 1.4rem;
 }
 
+/* 药丸形实心按钮：不用渐变、不用毛玻璃、不用发光描边 */
 .primary-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.7rem;
-  min-height: 3.1rem;
-  padding: 0.75rem 1.2rem;
-  color: #dff7ff;
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
+  min-height: 2.9rem;
+  padding: 0.7rem 1.6rem;
+  color: #3b1a12;
+  font-family: var(--font-song);
+  font-size: 0.88rem;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  background: linear-gradient(135deg, #1f8db742, #0927347a);
-  border: 1px solid #91e2ff80;
-  border-radius: 3px;
-  box-shadow: inset 0 0 20px #3ebff10f, 0 0 28px #41bceb12;
-  transition: border-color 0.18s, background 0.18s, transform 0.18s;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: #ffb3a0;
+  border: 0;
+  border-radius: 999px;
+  transition: background 0.18s, transform 0.18s;
 }
 
 .primary-action:hover:not(:disabled) {
-  background: linear-gradient(135deg, #26a8d961, #0a324394);
-  border-color: #a4ebffd9;
-  transform: translateY(-2px);
+  background: #ffc6b8;
+  transform: translateY(-1px);
 }
 
 .primary-action:disabled {
   cursor: wait;
-  opacity: 0.7;
-}
-
-.mic-icon {
-  position: relative;
-  width: 9px;
-  height: 14px;
-  border: 1px solid;
-  border-radius: 8px;
-}
-
-.mic-icon:before {
-  content: "";
-  position: absolute;
-  bottom: -5px;
-  left: -5px;
-  right: -5px;
-  height: 8px;
-  border-bottom: 1px solid;
-  border-left: 1px solid;
-  border-right: 1px solid;
-  border-radius: 0 0 9px 9px;
+  opacity: 0.55;
 }
 
 .text-action {
   padding: 0.65rem 0.2rem;
-  color: #ceecf88c;
-  font-size: 0.7rem;
-  letter-spacing: 0.09em;
+  color: #cfe9f5b0;
+  font-family: var(--font-song);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
   cursor: pointer;
   background: 0 0;
   border: 0;
-  border-bottom: 1px solid #ceecf840;
+  border-bottom: 1px dashed #cfe9f566;
   transition: color 0.18s, border-color 0.18s;
 }
 
 .text-action:hover {
-  color: #e7f8ff;
-  border-color: #ceecf8b8;
+  color: #fff4e0;
+  border-color: #fff4e0b0;
 }
 
 .celebration-message {
@@ -480,19 +446,20 @@ button {
 
 .celebration-message p {
   margin: 0 0 1rem;
-  color: var(--gold);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.19em;
+  color: #ffd76a;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
 }
 
 .celebration-message h2 {
   margin: 0 0 1.6rem;
-  color: #eaf9ff;
-  font-family: STKaiti, KaiTi, serif;
-  font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+  color: #fff4e0;
+  font-family: var(--font-kai);
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
   font-weight: 400;
-  line-height: 1.55;
+  line-height: 1.62;
   letter-spacing: 0.05em;
 }
 
@@ -506,10 +473,10 @@ button {
   justify-content: space-between;
   width: 100%;
   padding: 1.25rem clamp(1.2rem, 4vw, 4.5rem);
-  color: #a3cfe057;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.55rem;
-  letter-spacing: 0.16em;
+  color: #b8d9e878;
+  font-family: var(--font-song);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
 }
 
 button:focus-visible {
@@ -570,16 +537,14 @@ button:focus-visible {
 
   .wish-panel {
     display: grid;
-    grid-template-columns: 0.8fr 1.2fr;
+    grid-template-columns: 1.15fr 1fr;
     grid-column: 1/-1;
     justify-self: center;
     width: min(100%, 42rem);
     margin-top: -4rem;
-    padding: 1rem 1.4rem;
-    background: #020a0e85;
-    border: 1px solid #66d7ff24;
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    padding: 1.2rem 1.6rem;
+    background: #0a1418a0;
+    border-radius: 1.2rem;
   }
 
   .wish-panel:before {
@@ -620,7 +585,8 @@ button:focus-visible {
     flex-direction: column;
     gap: 0;
     min-height: 100svh;
-    padding: 5.2rem 1rem 5.4rem;
+    /* 底部内边距从 5.4rem 收到 3rem：52vh 的蛋糕区会把按钮挤出首屏 */
+    padding: 5.2rem 1rem 3rem;
   }
 
   .title-lockup {
@@ -652,8 +618,8 @@ button:focus-visible {
 
   .cake-stage {
     width: 100%;
-    height: 52vh;
-    min-height: 25rem;
+    height: 44vh;
+    min-height: 21rem;
     margin-top: -1.5rem;
   }
 
@@ -701,6 +667,73 @@ button:focus-visible {
 
   .site-footer span:first-child {
     display: none;
+  }
+}
+
+/* 矮屏手机（iPhone SE / 8 一类）：可用高度不足，标题、蛋糕、按钮会超出首屏。
+   这里按高度断点整体收紧，保证两个按钮仍在第一屏内。 */
+@media (max-height: 730px) and (max-width: 760px) {
+  .birthday-hero {
+    min-height: auto;
+    padding: 3.6rem 1rem 1.2rem;
+  }
+
+  .micro-kicker {
+    margin-bottom: 0.5rem;
+    font-size: 0.44rem;
+  }
+
+  .title-lockup h1 {
+    font-size: clamp(2.9rem, 15vw, 4.2rem);
+    line-height: 0.9;
+  }
+
+  .title-lockup h1 > span:last-child {
+    margin-top: 0.04em;
+  }
+
+  .for-name {
+    margin-top: 0.7rem;
+    font-size: 0.74rem;
+  }
+
+  .for-name strong {
+    font-size: 1.7em;
+  }
+
+  .cake-stage {
+    height: 30vh;
+    min-height: 10.5rem;
+  }
+
+  .wish-panel {
+    padding: 0.9rem 1.1rem 1.1rem;
+  }
+
+  .wish-line {
+    margin-bottom: 0.65rem;
+    font-size: 1.12rem;
+  }
+
+  .mic-status {
+    min-height: 1.9rem;
+    font-size: 0.72rem;
+  }
+
+  .action-row {
+    margin-top: 0.75rem;
+    gap: 0.55rem 0.9rem;
+  }
+
+  .primary-action {
+    min-height: 2.5rem;
+    padding: 0.55rem 1.3rem;
+    font-size: 0.82rem;
+  }
+
+  .text-action {
+    padding: 0.5rem 0.2rem;
+    font-size: 0.76rem;
   }
 }
 
